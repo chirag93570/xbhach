@@ -1,0 +1,23 @@
+[Unit]
+Description=Call Intelligence AudioSocket Server
+After=network.target mongodb.service
+
+[Service]
+Type=simple
+User=YOUR_USER
+Group=YOUR_GROUP
+WorkingDirectory=/app/backend
+Environment="PATH=/app/backend/venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="CUDA_VISIBLE_DEVICES=0"
+ExecStart=/app/backend/venv/bin/python audiosocket_server.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Resource limits
+MemoryMax=8G
+CPUQuota=400%
+
+[Install]
+WantedBy=multi-user.target

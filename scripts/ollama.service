@@ -1,0 +1,19 @@
+[Unit]
+Description=Ollama AI Service
+After=network.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+Group=YOUR_GROUP
+ExecStart=/usr/local/bin/ollama serve
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Resource limits
+MemoryMax=10G
+
+[Install]
+WantedBy=multi-user.target
