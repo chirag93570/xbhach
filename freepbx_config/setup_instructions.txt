@@ -1,0 +1,260 @@
+╔════════════════════════════════════════════════════════════════════╗
+║          Call Intelligence System - Setup Instructions             ║
+║                    FreePBX Configuration                           ║
+╚════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. INSTALL AUDIOSOCKET MODULE IN ASTERISK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SSH into your FreePBX server and run:
+
+# Check if AudioSocket is available
+asterisk -rx "core show application AudioSocket"
+
+If you see "No such command", you need to install it:
+
+# For Asterisk 18+, AudioSocket should be included
+# If not, compile from source:
+
+cd /usr/src
+git clone https://github.com/CyCoreSystems/audiosocket
+cd audiosocket/asterisk
+make
+make install
+
+# Restart Asterisk
+fwconsole restart
+
+# Verify
+asterisk -rx "core show application AudioSocket"
+
+You should see:
+  -= Info about application 'AudioSocket' =-
+  [Synopsis]
+  Transmit and receive audio between channel and AudioSocket server
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2. CONFIGURE EXTENSIONS_CUSTOM.CONF
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# Copy the provided configuration
+scp extensions_custom.conf root@YOUR_FREEPBX_IP:/etc/asterisk/
+
+# Edit to add your PC's Tailscale/WireGuard IP
+nano /etc/asterisk/extensions_custom.conf
+
+# Find this line:
+#   same => n,AudioSocket(${CALL_UUID},YOUR_PC_IP:9092)
+#
+# Replace YOUR_PC_IP with your actual IP. Examples:
+#   Tailscale: 100.64.1.5:9092
+#   WireGuard: 10.0.0.100:9092
+#   Direct IP: 192.168.1.100:9092
+
+# Save and reload dialplan
+asterisk -rx "dialplan reload"
+
+# Verify the context is loaded
+asterisk -rx "dialplan show ai-stream-tap"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3. SETUP VPN TUNNEL (TAILSCALE OR WIREGUARD)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Option A: Tailscale (Easiest)
+-------------------------------
+
+# On FreePBX server:
+curl -fsSL https://tailscale.com/install.sh | sh
+tailscale up
+
+# On your local PC:
+curl -fsSL https://tailscale.com/install.sh | sh  # Linux
+# Or download from https://tailscale.com/download (Windows/Mac)
+tailscale up
+
+# Both machines are now on a secure mesh network
+# Get your PC's IP:
+tailscale ip -4
+# Example: 100.64.1.5
+
+# Use this IP in extensions_custom.conf
+
+Option B: WireGuard (Advanced)
+--------------------------------
+
+# Install WireGuard on both machines
+# Generate keys and configure peer-to-peer connection
+# See: https://www.wireguard.com/quickstart/
+
+# Assign static IPs:
+# FreePBX: 10.0.0.1
+# Your PC: 10.0.0.100
+
+# Use 10.0.0.100:9092 in extensions_custom.conf
+
+Option C: Direct Public IP (Not Recommended)
+---------------------------------------------
+
+# Only if your PC has a static public IP and proper firewall
+# Open port 9092 on your router
+# Use your public IP in extensions_custom.conf
+# WARNING: Ensure strong firewall rules to prevent unauthorized access
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4. FIREWALL CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# On FreePBX server, allow outbound to your PC
+firewall-cmd --permanent --add-rich-rule='rule family="ipv4" destination address="YOUR_PC_IP" port port="9092" protocol="tcp" accept'
+firewall-cmd --reload
+
+# On your PC, allow inbound on port 9092
+sudo ufw allow 9092/tcp  # Ubuntu/Debian
+# Or for Windows: Add inbound rule in Windows Firewall
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+5. TESTING THE CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# On your PC, start the AudioSocket server
+cd /app/backend
+python audiosocket_server.py
+
+# You should see:
+#   AudioSocket server listening on ('0.0.0.0', 9092)
+#   Whisper model: large-v3 on cuda
+
+# On FreePBX, test the connection
+asterisk -rx "console dial ai-stream-tap@default"
+
+# Or make a real test call:
+# From your desk phone, dial a test number
+# Then from FreePBX CLI:
+asterisk -rvvv
+originate Local/spy@ai-dynamic-tap extension s@ai-stream-tap
+
+# Check logs on your PC
+# You should see:
+#   New AudioSocket connection from ('192.168.1.50', 54321)
+#   Received UUID: 1234567890.123
+#   Initializing Whisper model...
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6. AUTOMATIC CALL TAPPING (PRODUCTION)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Method A: Hook into every call automatically
+----------------------------------------------
+Edit /etc/asterisk/extensions_custom.conf and uncomment:
+  [from-pstn-custom]
+  ; Add auto-tap logic
+
+Method B: Selective tapping via AMI (Recommended)
+--------------------------------------------------
+Use the Python/Laravel app to decide which calls to tap:
+
+# Example Python code to tap a call via AMI
+import asyncio
+from asterisk.ami import AMIClient
+
+async def tap_call(channel_id):
+    client = AMIClient()
+    await client.connect('192.168.1.50', 5038)
+    await client.login('admin', 'secret')
+    
+    await client.originate(
+        channel='Local/spy@ai-dynamic-tap',
+        context='ai-stream-tap',
+        exten='s',
+        priority=1,
+        variables={'TARGET_CHANNEL': channel_id}
+    )
+    
+    await client.disconnect()
+
+# Trigger this when certain conditions are met:
+# - Caller ID matches VIP list
+# - Call queue is "Sales"
+# - Random sampling for QA (e.g., 10% of calls)
+
+Method C: Feature code (Manual)
+--------------------------------
+Create a feature code in FreePBX:
+  Admin > Feature Codes > Custom Feature Codes
+  Code: *88
+  Description: Enable AI Intelligence
+  Destination: Custom Application: Gosub(ai-tap-inbound,s,1(${CHANNEL}))
+
+Now agents can press *88 during a call to enable AI.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7. MONITORING AND LOGS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# FreePBX Asterisk logs
+tail -f /var/log/asterisk/full
+
+# AudioSocket server logs (on your PC)
+cd /app/backend
+python audiosocket_server.py 2>&1 | tee audiosocket.log
+
+# Check for common issues:
+# - "Connection refused" = VPN/firewall issue
+# - "No such application 'AudioSocket'" = Module not installed
+# - "CUDA out of memory" = GPU overloaded, reduce model size
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+8. TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Problem: AudioSocket not found
+Solution: Compile and install app_audiosocket module
+
+Problem: Connection timeout
+Solution: Check VPN is up, firewall allows port 9092, server is running
+
+Problem: No audio received
+Solution: Verify ChanSpy is capturing audio, check call is in bridged state
+
+Problem: Transcription not working
+Solution: Check GPU is detected (nvidia-smi), Whisper model downloaded
+
+Problem: High latency
+Solution: Use smaller Whisper model (medium instead of large-v3)
+
+Problem: Ollama not responding
+Solution: Start Ollama service: ollama serve
+          Pull model: ollama pull llama3.1:8b
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+9. PERFORMANCE TUNING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For RTX 3060 12GB:
+-------------------
+# Optimal configuration:
+Whisper: large-v3 (4GB VRAM)
+Ollama: llama3.1:8b quantized to Q4 (5-6GB VRAM)
+Total: ~10GB / 12GB
+
+If running out of memory:
+1. Use Whisper medium (2GB VRAM)
+2. Use Ollama llama3.1:7b (4GB VRAM)
+3. Process calls sequentially instead of parallel
+
+Concurrent calls:
+- With large-v3 + llama3.1:8b: ~1-2 calls
+- With medium + llama3.1:7b: ~3-4 calls
+- With base model: 5+ calls
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For additional support, consult:
+- Asterisk AudioSocket: https://github.com/CyCoreSystems/audiosocket
+- FreePBX Forums: https://community.freepbx.org
+- faster-whisper: https://github.com/guillaumekln/faster-whisper
+- Ollama: https://ollama.ai/docs
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
