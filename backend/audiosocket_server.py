@@ -32,8 +32,8 @@ class AudioSocketServer:
         self,
         host: str = "0.0.0.0",
         port: int = 9092,
-        mongo_url: str = None,
-        db_name: str = "call_intelligence"
+        supabase_url: str = None,
+        supabase_key: str = None
     ):
         self.host = host
         self.port = port
@@ -47,10 +47,15 @@ class AudioSocketServer:
         )
         self.ollama_service = OllamaService()
         
-        # MongoDB connection
-        mongo_url = mongo_url or os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-        self.mongo_client = AsyncIOMotorClient(mongo_url)
-        self.db = self.mongo_client[db_name]
+        # Supabase connection
+        self.supabase_url = supabase_url or os.environ.get('SUPABASE_URL')
+        self.supabase_key = supabase_key or os.environ.get('SUPABASE_SERVICE_KEY')
+        
+        if not self.supabase_url or not self.supabase_key:
+            raise ValueError("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in environment or passed as arguments")
+        
+        # HTTP client for Supabase API
+        self.http_client = httpx.AsyncClient(timeout=30.0)
         
         # Active call sessions
         self.active_calls: Dict[str, dict] = {}
