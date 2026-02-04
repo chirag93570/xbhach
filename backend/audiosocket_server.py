@@ -4,12 +4,16 @@ import logging
 from typing import Optional, Dict
 from datetime import datetime
 import os
-from motor.motor_asyncio import AsyncIOMotorClient
+import httpx
+from dotenv import load_dotenv
 
 from whisper_service import WhisperService
 from ollama_service import OllamaService
 from websocket_manager import websocket_manager
 from models import CallStatus, SpeakerType
+
+# Load environment variables
+load_dotenv()
 
 logger = logging.getLogger(__name__)
 
