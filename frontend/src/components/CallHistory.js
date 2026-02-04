@@ -152,10 +152,10 @@ const CallCard = ({ call, formatDuration }) => {
           <div className="flex items-center space-x-4 flex-1">
             {/* Call Icon */}
             <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-              call.direction === 'inbound' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
+              call.call_direction === 'inbound' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'
             }`}>
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                {call.direction === 'inbound' ? (
+                {call.call_direction === 'inbound' ? (
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                 ) : (
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
@@ -178,8 +178,8 @@ const CallCard = ({ call, formatDuration }) => {
 
           {/* Status Badge */}
           <div className="flex items-center space-x-3">
-            <div className={`px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(call.status)}`}>
-              {call.status}
+            <div className={`px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(call.outcome)}`}>
+              {call.outcome || 'Unknown'}
             </div>
             <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
