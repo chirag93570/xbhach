@@ -77,23 +77,23 @@ const CallDetail = () => {
           <div>
             <h1 className="text-3xl font-bold mb-2">{call.phone_number || call.company_name || 'Unknown Caller'}</h1>
             <div className="flex items-center space-x-4 text-blue-100">
-              <span className="capitalize">{call.direction} Call</span>
+              <span className="capitalize">{call.call_direction} Call</span>
               <span>•</span>
-              <span>{new Date(call.started_at).toLocaleString()}</span>
-              {call.duration && (
+              <span>{new Date(call.started_at || call.timestamp).toLocaleString()}</span>
+              {call.duration_seconds && (
                 <>
                   <span>•</span>
-                  <span>{Math.floor(call.duration / 60)}:{(call.duration % 60).toString().padStart(2, '0')}</span>
+                  <span>{Math.floor(call.duration_seconds / 60)}:{(call.duration_seconds % 60).toString().padStart(2, '0')}</span>
                 </>
               )}
             </div>
           </div>
           <div className={`px-4 py-2 rounded-full text-sm font-semibold ${
-            call.status === 'completed' ? 'bg-green-500/30 text-green-100' :
-            call.status === 'active' ? 'bg-yellow-500/30 text-yellow-100' :
+            call.outcome === 'Completed' || call.outcome === 'Positive' ? 'bg-green-500/30 text-green-100' :
+            call.outcome === 'Active' ? 'bg-yellow-500/30 text-yellow-100' :
             'bg-red-500/30 text-red-100'
           }`}>
-            {call.status}
+            {call.outcome}
           </div>
         </div>
       </div>
