@@ -130,13 +130,15 @@ const CallHistory = () => {
 };
 
 const CallCard = ({ call, formatDuration }) => {
-  const getStatusColor = (status) => {
-    switch (status) {
+  const getStatusColor = (outcome) => {
+    switch (outcome?.toLowerCase()) {
       case 'active':
         return 'bg-green-500/20 text-green-400 border-green-500/30';
       case 'completed':
+      case 'positive':
         return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
       case 'failed':
+      case 'negative':
         return 'bg-red-500/20 text-red-400 border-red-500/30';
       default:
         return 'bg-slate-500/20 text-slate-400 border-slate-500/30';
@@ -165,11 +167,11 @@ const CallCard = ({ call, formatDuration }) => {
             <div className="flex-1">
               <h3 className="text-lg font-semibold text-white" data-testid="call-caller-id">{call.phone_number || call.company_name || 'Unknown'}</h3>
               <div className="flex items-center space-x-4 mt-1 text-sm text-slate-400">
-                <span>{new Date(call.started_at).toLocaleString()}</span>
+                <span>{new Date(call.started_at || call.timestamp).toLocaleString()}</span>
                 <span>•</span>
-                <span>{formatDuration(call.duration)}</span>
+                <span>{formatDuration(call.duration_seconds)}</span>
                 <span>•</span>
-                <span className="capitalize">{call.direction}</span>
+                <span className="capitalize">{call.call_direction}</span>
               </div>
             </div>
           </div>
