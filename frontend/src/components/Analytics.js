@@ -104,7 +104,7 @@ const Analytics = () => {
           <InfoItem label="AI Model" value="Llama 3.1 8B" />
           <InfoItem label="Speech Recognition" value="Whisper Large-v3" />
           <InfoItem label="GPU" value="RTX 3060 12GB" />
-          <InfoItem label="Database" value="MongoDB" />
+          <InfoItem label="Database" value="Supabase (PostgreSQL)" />
           <InfoItem label="Backend" value="FastAPI + Python" />
           <InfoItem label="Frontend" value="React + Tailwind" />
         </div>
