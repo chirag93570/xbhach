@@ -243,12 +243,26 @@ class AudioSocketServer:
             logger.error(f"Error updating transcript: {e}")
     
     async def _get_full_transcript(self, call_id: str) -> str:
-        """Get the complete transcript text."""
-        segments = await self.db.transcript_segments.find(
-            {"call_id": call_id}
-        ).sort("start_offset", 1).to_list(None)
+        """Get the complete transcript text from Supabase."""
+        try:
+            headers = {
+                "apikey": self.supabase_key,
+                "Authorization": f"Bearer {self.supabase_key}",
+            }
+            
+            response = await self.http_client.get(
+                f"{self.supabase_url}/rest/v1/ai_call_logs?id=eq.{call_id}&select=transcript",
+                headers=headers
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data and len(data) > 0:
+                    return data[0].get("transcript", "")
+        except Exception as e:
+            logger.error(f"Error fetching transcript: {e}")
         
-        return " ".join([seg["content"] for seg in segments])
+        return ""
     
     async def _finalize_call(self, call_id: str):
         """Finalize call and run AI analysis."""
@@ -263,33 +277,47 @@ class AudioSocketServer:
             # Run AI analysis
             analysis = await self.ollama_service.analyze_transcript(full_transcript)
             
-            # Update transcript with analysis
-            await self.db.transcripts.update_one(
-                {"call_id": call_id},
-                {"$set": {
-                    "json_analysis": analysis,
-                    "updated_at": datetime.utcnow().isoformat()
-                }}
-            )
-            
-            # Update call status
+            # Calculate duration
             call_session = self.active_calls.get(call_id, {})
             duration = (datetime.utcnow() - call_session.get("start_time", datetime.utcnow())).seconds
             
-            await self.db.calls.update_one(
-                {"_id": call_id},
-                {"$set": {
-                    "status": "completed",
-                    "ended_at": datetime.utcnow().isoformat(),
-                    "duration": duration
-                }}
+            # Update call with complete analysis in Supabase
+            update_data = {
+                "transcript": full_transcript,
+                "summary": analysis.get("summary", ""),
+                "sentiment_score": analysis.get("sentiment_score", 0.0),
+                "customer_intent": analysis.get("customer_intent", ""),
+                "key_topics": analysis.get("key_topics", []),
+                "action_items": analysis.get("action_items", {}),
+                "urgency_level": analysis.get("urgency_level", "medium"),
+                "objections_raised": analysis.get("objections_raised", []),
+                "buying_signals": analysis.get("buying_signals", []),
+                "outcome": analysis.get("next_best_action", "Completed"),
+                "duration_seconds": duration,
+                "ended_at": datetime.utcnow().isoformat()
+            }
+            
+            headers = {
+                "apikey": self.supabase_key,
+                "Authorization": f"Bearer {self.supabase_key}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            }
+            
+            response = await self.http_client.patch(
+                f"{self.supabase_url}/rest/v1/ai_call_logs?id=eq.{call_id}",
+                json=update_data,
+                headers=headers
             )
             
-            # Send analysis to WebSocket clients
-            await websocket_manager.send_ai_analysis(call_id, analysis)
-            await websocket_manager.send_call_status(call_id, "completed")
-            
-            logger.info(f"Call {call_id} finalized with AI analysis")
+            if response.status_code in (200, 204):
+                # Send analysis to WebSocket clients
+                await websocket_manager.send_ai_analysis(call_id, analysis)
+                await websocket_manager.send_call_status(call_id, "completed")
+                
+                logger.info(f"Call {call_id} finalized with AI analysis")
+            else:
+                logger.error(f"Failed to update call: {response.status_code} - {response.text}")
             
         except Exception as e:
             logger.error(f"Error finalizing call: {e}", exc_info=True)
