@@ -75,7 +75,7 @@ const CallDetail = () => {
       <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg p-8 text-white">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold mb-2">{call.caller_id || 'Unknown Caller'}</h1>
+            <h1 className="text-3xl font-bold mb-2">{call.phone_number || call.company_name || 'Unknown Caller'}</h1>
             <div className="flex items-center space-x-4 text-blue-100">
               <span className="capitalize">{call.direction} Call</span>
               <span>•</span>

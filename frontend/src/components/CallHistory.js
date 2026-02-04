@@ -163,7 +163,7 @@ const CallCard = ({ call, formatDuration }) => {
 
             {/* Call Info */}
             <div className="flex-1">
-              <h3 className="text-lg font-semibold text-white" data-testid="call-caller-id">{call.caller_id || 'Unknown'}</h3>
+              <h3 className="text-lg font-semibold text-white" data-testid="call-caller-id">{call.phone_number || call.company_name || 'Unknown'}</h3>
               <div className="flex items-center space-x-4 mt-1 text-sm text-slate-400">
                 <span>{new Date(call.started_at).toLocaleString()}</span>
                 <span>•</span>
