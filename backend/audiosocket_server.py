@@ -146,28 +146,44 @@ class AudioSocketServer:
                 del self.active_calls[call_id]
     
     async def _create_call_record(self, asterisk_uuid: str) -> str:
-        """Create a call record in MongoDB."""
-        call_doc = {
-            "asterisk_uniqueid": asterisk_uuid,
-            "direction": "inbound",  # TODO: Detect from dialplan
-            "caller_id": "unknown",
-            "status": "active",
+        """Create a call record in Supabase."""
+        import uuid
+        
+        call_id = str(uuid.uuid4())
+        
+        call_data = {
+            "id": call_id,
+            "phone_number": "unknown",  # Will be updated from dialplan if available
+            "call_direction": "inbound",
+            "timestamp": datetime.utcnow().isoformat(),
             "started_at": datetime.utcnow().isoformat(),
+            "duration_seconds": 0,
+            "outcome": "Active"
         }
         
-        result = await self.db.calls.insert_one(call_doc)
-        call_id = str(result.inserted_id)
-        
-        # Create transcript record
-        transcript_doc = {
-            "call_id": call_id,
-            "full_text": "",
-            "created_at": datetime.utcnow().isoformat()
-        }
-        await self.db.transcripts.insert_one(transcript_doc)
-        
-        logger.info(f"Created call record: {call_id}")
-        return call_id
+        try:
+            headers = {
+                "apikey": self.supabase_key,
+                "Authorization": f"Bearer {self.supabase_key}",
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            }
+            
+            response = await self.http_client.post(
+                f"{self.supabase_url}/rest/v1/ai_call_logs",
+                json=call_data,
+                headers=headers
+            )
+            
+            if response.status_code in (200, 201):
+                logger.info(f"Created call record: {call_id}")
+                return call_id
+            else:
+                logger.error(f"Failed to create call: {response.status_code} - {response.text}")
+                return call_id  # Return ID anyway, we'll try to update it later
+        except Exception as e:
+            logger.error(f"Error creating call record: {e}")
+            return call_id
     
     async def _process_audio_chunk(self, call_id: str, audio_data: bytes):
         """Process an audio chunk through Whisper."""
