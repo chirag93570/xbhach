@@ -198,29 +198,6 @@ class AudioSocketServer:
                 if not text:
                     continue
                 
-                # Create transcript segment
-                segment_doc = {
-                    "call_id": call_id,
-                    "start_offset": segment["start"],
-                    "end_offset": segment["end"],
-                    "speaker": "unknown",  # TODO: Implement diarization
-                    "content": text,
-                    "confidence": segment.get("confidence", 0.0),
-                    "timestamp": datetime.utcnow().isoformat()
-                }
-                
-                # Save to MongoDB
-                await self.db.transcript_segments.insert_one(segment_doc)
-                
-                # Update full transcript
-                await self.db.transcripts.update_one(
-                    {"call_id": call_id},
-                    {"$set": {
-                        "full_text": await self._get_full_transcript(call_id),
-                        "updated_at": datetime.utcnow().isoformat()
-                    }}
-                )
-                
                 # Store in session
                 call_session["transcript_segments"].append(text)
                 
@@ -231,6 +208,9 @@ class AudioSocketServer:
                     "end": segment["end"],
                     "speaker": "unknown"
                 })
+                
+                # Update transcript in Supabase
+                await self._update_transcript(call_id, " ".join(call_session["transcript_segments"]))
                 
                 # Generate real-time suggestion every 30 seconds
                 current_time = asyncio.get_event_loop().time()
@@ -243,6 +223,24 @@ class AudioSocketServer:
                 
         except Exception as e:
             logger.error(f"Error processing audio chunk: {e}", exc_info=True)
+    
+    async def _update_transcript(self, call_id: str, transcript: str):
+        """Update transcript in Supabase."""
+        try:
+            headers = {
+                "apikey": self.supabase_key,
+                "Authorization": f"Bearer {self.supabase_key}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            }
+            
+            await self.http_client.patch(
+                f"{self.supabase_url}/rest/v1/ai_call_logs?id=eq.{call_id}",
+                json={"transcript": transcript},
+                headers=headers
+            )
+        except Exception as e:
+            logger.error(f"Error updating transcript: {e}")
     
     async def _get_full_transcript(self, call_id: str) -> str:
         """Get the complete transcript text."""
