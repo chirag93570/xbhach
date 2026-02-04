@@ -356,7 +356,7 @@ class AudioSocketServer:
         # Cleanup
         self.whisper_service.cleanup()
         await self.ollama_service.close()
-        self.mongo_client.close()
+        await self.http_client.aclose()
         
         logger.info("AudioSocket server stopped")
 
